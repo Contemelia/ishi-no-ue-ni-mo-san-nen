@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Three Years on a Stone 石の上にも三年</title>
+  <meta name="description" content="A game about not standing up. Even a cold stone grows warm if you sit on it for three years.">
+  <meta name="theme-color" content="#223a6c">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Three Years on a Stone 石の上にも三年">
+  <meta property="og:description" content="A game about not standing up.">
+  <meta property="og:url" content="https://contemelia.github.io/ishi-no-ue-ni-mo-san-nen/">
+  <meta property="og:image" content="https://contemelia.github.io/ishi-no-ue-ni-mo-san-nen/assets/preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/piazzolla-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/piazzolla-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles/main.css">
+  <script type="module" src="scripts/main.js"></script>
+</head>
+<body data-screen="title">
+  <main class="mount">
+    <section class="side" id="side">
+      <div class="panel" id="title-panel">
+        <div class="words">
+          <h1 id="title" tabindex="-1">Three Years on&nbsp;a&nbsp;Stone</h1>
+          <p class="saying">There is a saying in Japan that even a cold stone grows warm if you sit on it for three years.</p>
+          <p class="saying">Here is a cold stone.</p>
+          <div class="lengths" role="group" aria-label="How long to sit">
+            <button type="button" data-mode="minutes"><strong>Nine minutes</strong><span>Three minutes to a year.</span></button>
+            <button type="button" data-mode="hours"><strong>Three hours</strong><span>An hour to a year.</span></button>
+            <button type="button" data-mode="years"><strong>Three years</strong><span>A year to a year.</span></button>
+          </div>
+          <p class="small">
+            <button type="button" class="link" data-ledger><span data-ledger-count>Reasons to stand up</span></button>
+            <button type="button" class="link" data-sound>Turn sound off</button>
+          </p>
+        </div>
+        <p class="proverb" lang="ja" aria-hidden="true">石の上にも三年</p>
+      </div>
+
+      <div class="panel" id="ending-panel" hidden>
+        <div class="words">
+          <h2 id="ending-title" tabindex="-1"></h2>
+          <p class="saying" id="ending-text"></p>
+          <p class="found" id="ending-found"></p>
+          <div class="choices">
+            <button type="button" class="solid" id="again">Sit back down</button>
+            <button type="button" class="outline" id="copy">Copy result</button>
+          </div>
+          <p class="small">
+            <button type="button" class="link" id="lengths">Choose how long to sit</button>
+            <button type="button" class="link" data-ledger><span data-ledger-count>Reasons to stand up</span></button>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <div class="picture" id="picture" role="application" aria-label="The hill. Hold the space bar to breathe and feel the stone." tabindex="-1">
+      <canvas id="print" aria-hidden="true"></canvas>
+    </div>
+
+    <section class="margin" id="margin" aria-label="Your sitting" inert>
+      <div class="when">
+        <p id="season">First winter</p>
+        <p class="small">
+          <button type="button" class="link" id="pause">Pause</button>
+          <button type="button" class="link" data-sound>Turn sound off</button>
+        </p>
+      </div>
+      <p class="caption" id="caption" aria-live="polite"></p>
+      <div class="temptation">
+        <button type="button" class="stand" id="stand" aria-describedby="stand-hint"><span id="stand-label">Stand up</span></button>
+        <p class="hint" id="stand-hint">Hold it down if you mean it.</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="ledger" closedby="any" aria-labelledby="ledger-title">
+    <header>
+      <h2 id="ledger-title">Reasons to stand up</h2>
+      <form method="dialog"><button class="outline">Close</button></form>
+    </header>
+    <ul id="ledger-list"></ul>
+    <p id="ledger-rest"></p>
+  </dialog>
+
+  <noscript><p class="noscript">This one needs JavaScript. The stone will wait.</p></noscript>
+</body>
+</html>
