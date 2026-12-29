@@ -156,8 +156,18 @@ h2:focus {
   opacity: 0;
 }
 
-[data-screen='sitting'] .margin {
+[data-screen='sitting'] .margin,
+[data-screen='leaving'] .margin {
   opacity: 1;
+}
+
+#skip,
+[data-screen='leaving'] :is(.stand, .hint, #pause) {
+  display: none;
+}
+
+[data-screen='leaving'] #skip {
+  display: inline-block;
 }
 
 @media (prefers-reduced-motion: no-preference) {

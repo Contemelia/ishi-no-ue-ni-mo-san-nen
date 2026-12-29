@@ -134,7 +134,7 @@ function fillDown(context, from, to, stops) {
   context.fillStyle = gradient;
 }
 
-function drawSky(frame, colours) {
+export function drawSky(frame, colours) {
   const { context, spread, top } = frame;
   const { sky, glow } = colours;
   fillDown(context, top, -0.1, [
@@ -146,7 +146,7 @@ function drawSky(frame, colours) {
   context.fillRect(-spread, top, spread * 2, -top + 0.2);
 }
 
-function drawStars(frame, colours, time) {
+export function drawStars(frame, colours, time) {
   const { context, spread, top } = frame;
   if (colours.dark < 0.15) return;
   for (const [across, down, size, phase] of STARS) {
@@ -331,7 +331,7 @@ function drawValley(frame, colours, season, years, time) {
 
 const SPARKS = [hex('#ffd27a'), hex('#8fe0d2'), hex('#ffa26b'), hex('#c9d4ff'), hex('#ffe9b8')];
 
-function drawFireworks(frame, colours, amount, time) {
+export function drawFireworks(frame, colours, amount, time) {
   if (amount <= 0 || colours.dark < 0.25) return;
   const { context, spread } = frame;
   for (let index = 0; index < 4; index += 1) {
@@ -502,7 +502,7 @@ function drawTree(frame, colours, season, years, time) {
   return hooks;
 }
 
-function stoneOutline(context) {
+export function stoneOutline(context) {
   context.beginPath();
   context.moveTo(-0.218, 0.03);
   context.bezierCurveTo(-0.25, 0.02, -0.252, -0.012, -0.24, -0.036);
@@ -693,7 +693,7 @@ function drawStoneLight(frame, colours, warmth, pulse) {
   context.restore();
 }
 
-export function drawOtherStone(frame, colours, x, amount) {
+export function drawOtherStone(frame, colours, x, amount, sun = 1) {
   if (amount <= 0) return;
   const { context } = frame;
   const y = hillAt(x);
@@ -701,7 +701,7 @@ export function drawOtherStone(frame, colours, x, amount) {
   context.globalAlpha = amount;
   const shaft = context.createLinearGradient(x, y - 0.6, x, y);
   shaft.addColorStop(0, 'rgba(255,240,190,0)');
-  shaft.addColorStop(1, 'rgba(255,240,190,0.62)');
+  shaft.addColorStop(1, `rgba(255,240,190,${0.62 * sun})`);
   context.fillStyle = shaft;
   context.beginPath();
   context.moveTo(x - 0.02, y - 0.6);
@@ -717,8 +717,8 @@ export function drawOtherStone(frame, colours, x, amount) {
   context.quadraticCurveTo(x, y + 0.024, x - 0.085, y + 0.012);
   context.closePath();
   fillDown(context, y - 0.075, y + 0.02, [
-    [0, colours.ink(hex('#fff1d0'), 'stone')],
-    [1, colours.ink(hex('#a69a90'), 'stone')],
+    [0, colours.ink(mix(hex('#8d8f9c'), hex('#fff1d0'), sun), 'stone')],
+    [1, colours.ink(mix(hex('#55586a'), hex('#a69a90'), sun), 'stone')],
   ]);
   context.fill();
   context.strokeStyle = colours.ink(LINE, 'stone');
@@ -811,7 +811,8 @@ function drawGrain(frame) {
 
 /**
  * Draws one frame. `actors(layer, hooks)` is called at each depth so the cast can be
- * placed: 'behind' the stone, 'on' the stone, and 'front' of everything but the weather.
+ * placed: 'behind' the stone, 'on' the stone, 'front' of everything but the weather, and
+ * 'over' the whole picture.
  */
 export function drawScene(frame, colours, state, actors) {
   const { context, unit, originX, originY } = frame;
@@ -845,5 +846,6 @@ export function drawScene(frame, colours, state, actors) {
   drawStoneLight(frame, colours, warmth, pulse);
   actors('front', hooks);
   drawWeather(frame, colours, { season, rain, time, calmMotion });
+  actors('over', hooks);
   drawGrain(frame);
 }

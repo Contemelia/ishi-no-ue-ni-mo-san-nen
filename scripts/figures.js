@@ -34,9 +34,74 @@ function placed(context, { x = 0, y = 0, facing = 1, scale = 1, turn = 0 }, draw
   context.restore();
 }
 
+const COAT = hex('#5d7f63');
+const MITTEN = hex('#e0a33c');
+
+/** One bent arm from the shoulder to wherever the hand has to be. */
+function drawArm(context, ink, { side, shoulder, hand, cloth, mitten, thick = 1 }) {
+  const across = hand[0] - shoulder[0];
+  const down = hand[1] - shoulder[1];
+  const far = Math.hypot(across, down) || 0.001;
+  const half = 0.074;
+  const bend = Math.sqrt(Math.max(0, half * half - (far * far) / 4));
+  const outward = [-down / far, across / far];
+  const way = side * outward[0] + outward[1] * 0.7 >= 0 ? 1 : -1;
+  const elbow = [(shoulder[0] + hand[0]) / 2 + outward[0] * bend * way, (shoulder[1] + hand[1]) / 2 + outward[1] * bend * way];
+  // The sleeve stops short of the hand, so that there is a hand to see.
+  const forearm = Math.hypot(hand[0] - elbow[0], hand[1] - elbow[1]) || 0.001;
+  const along = (short) => {
+    const part = Math.max(0.1, 1 - short / forearm);
+    return [lerp(elbow[0], hand[0], part), lerp(elbow[1], hand[1], part)];
+  };
+  const wrist = along(0.031 * thick);
+  const cuff = along(0.05 * thick);
+
+  shape(context, ink(mitten ? MITTEN : SKIN), ink(LINE, 0.9), (pen) => pen.arc(hand[0], hand[1], mitten ? 0.0165 : 0.0118, 0, 7), 0.0018);
+  if (mitten) {
+    shape(context, ink(MITTEN), ink(LINE, 0.9), (pen) => pen.ellipse(hand[0] - side * 0.014, hand[1] + 0.004, 0.0068, 0.0095, side * 0.6, 0, 7), 0.0016);
+  }
+  const sleeve = (width, colour) => {
+    shape(context, null, colour, (pen) => {
+      pen.moveTo(...shoulder);
+      pen.lineTo(...elbow);
+      pen.lineTo(...wrist);
+    }, 0.037 * thick + width);
+    shape(context, null, colour, (pen) => {
+      pen.moveTo(...cuff);
+      pen.lineTo(...wrist);
+    }, 0.045 * thick + width);
+  };
+  sleeve(0.0052, ink(LINE));
+  sleeve(0, ink(cloth));
+}
+
+/** Where a hand is when it has nothing to do. */
+function restingHand(side, rise = 0, stride = 0) {
+  const swing = stride ? Math.sin(stride) * 0.014 * side : 0;
+  return [side * lerp(0.016, 0.078, rise) + swing, lerp(-0.047, -0.124, rise)];
+}
+
+/**
+ * Stops hands from snapping between poses. A pose is worked out from the time alone, so
+ * the hands can simply be averaged over the last quarter of a second.
+ */
+export function eased(pose, seconds) {
+  const now = pose(seconds);
+  const before = [now];
+  for (let step = 1; step < 6; step += 1) before.push(pose(Math.max(0, seconds - step * 0.05)));
+  const arms = {};
+  for (const [name, side] of [['left', -1], ['right', 1]]) {
+    if (!before.some((then) => then.arms?.[name])) continue;
+    const hands = before.map((then) => then.arms?.[name] ?? restingHand(side, then.rise, then.stride));
+    arms[name] = [0, 1].map((axis) => hands.reduce((sum, hand) => sum + hand[axis], 0) / hands.length);
+  }
+  return { ...now, arms };
+}
+
 /** The one who sits. `rise` runs from 0 (seated) to 1 (standing). */
 export function drawSitter(context, colours, options) {
   const { rise = 0, breath = 0, look = 0, stride = 0, shawl = 0, snow = 0 } = options;
+  const { arms = null, coat = false, mittens = [], tilt = 0, kick = [0, 0], rosette = false } = options;
   const ink = (colour, alpha) => colours.ink(colour, 'figure', alpha);
   const outline = ink(LINE);
   const robe = hex('#3f5f8f');
@@ -53,10 +118,18 @@ export function drawSitter(context, colours, options) {
 
     if (rise > 0.4) {
       const show = smooth(0.4, 0.8, rise);
+      if (kick[0] || kick[1]) {
+        for (const [colour, width] of [[LINE, 0.021], [SKIN, 0.0165]]) {
+          shape(context, null, ink(colour), (pen) => {
+            pen.moveTo(-0.022, -0.045);
+            pen.lineTo(-0.013 + kick[0], -0.01 + kick[1]);
+          }, width);
+        }
+      }
       for (const side of [-1, 1]) {
         const step = stride ? Math.max(0, walking * side) * 0.012 : 0;
         shape(context, ink(hex('#3a3340'), show), null, (pen) =>
-          pen.ellipse(side * 0.022 + 0.006, -0.004 - step, 0.018, 0.0075, 0, 0, 7));
+          pen.ellipse(side * 0.022 + 0.006 + (side < 0 ? kick[0] : 0), -0.004 - step + (side < 0 ? kick[1] : 0), 0.018, 0.0075, side < 0 ? kick[1] * 8 : 0, 0, 7));
       }
     }
 
@@ -118,17 +191,72 @@ export function drawSitter(context, colours, options) {
       pen.lineTo(0.005, shoulderY + 0.036);
     }, 0.0026);
 
+    if (coat) {
+      shape(context, ink(COAT), outline, (pen) => {
+        const low = waistY + lerp(0.03, 0.075, rise);
+        pen.moveTo(-0.082, low);
+        pen.bezierCurveTo(-0.092, waistY - 0.03, -shoulderX - 0.026, shoulderY + 0.03, -shoulderX - 0.008, shoulderY + 0.006);
+        pen.quadraticCurveTo(-shoulderX + 0.008, shoulderY - 0.018, -0.016, shoulderY - 0.018);
+        pen.lineTo(0.016, shoulderY - 0.018);
+        pen.quadraticCurveTo(shoulderX - 0.008, shoulderY - 0.018, shoulderX + 0.008, shoulderY + 0.006);
+        pen.bezierCurveTo(shoulderX + 0.026, shoulderY + 0.03, 0.092, waistY - 0.03, 0.082, low);
+        pen.quadraticCurveTo(0, low + 0.012, -0.082, low);
+      });
+      shape(context, null, ink(LINE, 0.45), (pen) => {
+        for (const row of [0.05, 0.088, 0.126]) {
+          pen.moveTo(-0.078, shoulderY + row);
+          pen.quadraticCurveTo(0, shoulderY + row + 0.014, 0.078, shoulderY + row);
+        }
+        pen.moveTo(0.002, shoulderY + 0.02);
+        pen.lineTo(0.002, waistY + 0.04);
+      }, 0.0018);
+      shape(context, ink(WHITE), ink(LINE, 0.7), (pen) => {
+        for (const spot of [-0.036, -0.018, 0, 0.018, 0.036]) {
+          pen.moveTo(spot + 0.0135, shoulderY + 0.004 - Math.abs(spot) * 0.35);
+          pen.arc(spot, shoulderY + 0.004 - Math.abs(spot) * 0.35, 0.0135, 0, 7);
+        }
+      }, 0.0014);
+    }
+
+    if (rosette) {
+      shape(context, ink(hex('#e0a640')), ink(LINE), (pen) => {
+        for (let petal = 0; petal < 8; petal += 1) {
+          const angle = (petal / 8) * Math.PI * 2;
+          pen.moveTo(-0.034 + Math.cos(angle) * 0.0135 + 0.006, shoulderY + 0.042 + Math.sin(angle) * 0.0135);
+          pen.arc(-0.034 + Math.cos(angle) * 0.0135, shoulderY + 0.042 + Math.sin(angle) * 0.0135, 0.006, 0, 7);
+        }
+      }, 0.0014);
+      shape(context, ink(WHITE), ink(LINE), (pen) => pen.arc(-0.034, shoulderY + 0.042, 0.0105, 0, 7), 0.0014);
+      shape(context, ink(hex('#e0a640')), ink(LINE), (pen) => {
+        pen.moveTo(-0.042, shoulderY + 0.056);
+        pen.lineTo(-0.046, shoulderY + 0.086);
+        pen.lineTo(-0.034, shoulderY + 0.076);
+        pen.lineTo(-0.023, shoulderY + 0.086);
+        pen.lineTo(-0.027, shoulderY + 0.056);
+      }, 0.0014);
+    }
+
+    if (arms) {
+      for (const side of [-1, 1]) {
+        const hand = (side < 0 ? arms.left : arms.right) ?? restingHand(side, rise, stride);
+        drawArm(context, ink, {
+          side, hand, shoulder: [side * (shoulderX - 0.012), shoulderY + 0.014],
+          cloth: coat ? COAT : side < 0 ? robe : robeDark, mitten: mittens.includes(side), thick: coat ? 1.16 : 1,
+        });
+      }
+    }
+
     // Sleeves meet in the lap, or hang when standing.
     const handX = lerp(0.016, 0.071, rise);
     const handY = lerp(-0.047, -0.165, rise);
     const elbowX = lerp(0.106, 0.09, rise);
     const elbowY = lerp(-0.082, -0.215, rise) - breath * 0.003;
-    shape(context, ink(SKIN), ink(LINE, 0.8), (pen) => {
+    if (!arms) shape(context, ink(SKIN), ink(LINE, 0.8), (pen) => {
       pen.ellipse(-handX, handY + 0.004, 0.015, 0.0095, 0.25, 0, 7);
       pen.moveTo(handX + 0.015, handY + 0.004);
       pen.ellipse(handX, handY + 0.004, 0.015, 0.0095, -0.25, 0, 7);
     }, 0.0016);
-    for (const side of [-1, 1]) {
+    for (const side of arms ? [] : [-1, 1]) {
       const swing = stride ? walking * 0.012 * side : 0;
       shape(context, ink(side < 0 ? robe : robeDark), outline, (pen) => {
         pen.moveTo(side * (shoulderX - 0.004), shoulderY + 0.002);
@@ -161,7 +289,7 @@ export function drawSitter(context, colours, options) {
     // Head, mostly under the hat.
     context.save();
     context.translate(look * 0.005, shoulderY - 0.034);
-    context.rotate(look * 0.07);
+    context.rotate(look * 0.07 + tilt);
     shape(context, ink(SKIN), outline, (pen) => {
       pen.moveTo(-0.027, -0.012);
       pen.bezierCurveTo(-0.028, 0.014, -0.014, 0.029, 0, 0.029);
@@ -218,7 +346,7 @@ const FUR = hex('#f6efe2');
 const GINGER = hex('#d98a3c');
 const SOOT = hex('#453d45');
 
-export function drawCat(context, colours, { pose, time, ...options }) {
+export function drawCat(context, colours, { pose, time, pleased = false, ...options }) {
   const ink = (colour, alpha) => colours.ink(colour, 'figure', alpha);
   const outline = ink(LINE);
 
@@ -322,7 +450,7 @@ export function drawCat(context, colours, { pose, time, ...options }) {
         pen.moveTo(0.012, 0);
         pen.quadraticCurveTo(0.008, -0.016, 0.02, -0.02);
       }, 0.0016);
-      head(-0.002, -0.06, false);
+      head(-0.002, -0.06, pleased);
       return;
     }
 
@@ -350,7 +478,7 @@ export function drawCat(context, colours, { pose, time, ...options }) {
 
 /** Everybody else. `height` is the standing height. */
 export function drawPerson(context, colours, options) {
-  const { height, robe, sash, hair, young = false, stride = 0, seated = false, suit = false, wave = 0, holds, time = 0 } = options;
+  const { height, robe, sash, hair, young = false, stride = 0, seated = false, suit = false, wave = 0, raise = 0, holds, time = 0 } = options;
   const ink = (colour, alpha) => colours.ink(colour, 'figure', alpha);
   const outline = ink(LINE);
 
@@ -433,7 +561,17 @@ export function drawPerson(context, colours, options) {
     // Arms: the far one hangs, the near one waves or carries.
     const handX = holds ? 0.24 : lerp(0.17, 0.27, wave);
     const handY = holds ? -0.5 : lerp(-0.38, -0.93 + Math.sin(time * 7) * 0.03, wave);
-    shape(context, ink(robe), outline, (pen) => {
+    if (raise > 0) {
+      const upX = lerp(-0.17, -0.27, raise);
+      const upY = lerp(-0.38, -0.95, raise);
+      shape(context, ink(SKIN), outline, (pen) => pen.arc(upX, upY, 0.034, 0, 7), line);
+      shape(context, ink(robe), outline, (pen) => {
+        pen.moveTo(-0.075, -0.735);
+        pen.quadraticCurveTo(-0.17, -0.7, upX - 0.01, upY + lerp(-0.045, 0.045, raise));
+        pen.lineTo(upX + 0.04, upY + 0.05);
+        pen.quadraticCurveTo(-0.13, -0.53, -0.07, -0.6);
+      }, line);
+    } else shape(context, ink(robe), outline, (pen) => {
       pen.moveTo(-0.09, -0.73);
       pen.bezierCurveTo(-0.2, -0.68, -0.22, -0.5, -0.2 - swing * 0.03, -0.38);
       pen.lineTo(-0.11 - swing * 0.03, -0.37);

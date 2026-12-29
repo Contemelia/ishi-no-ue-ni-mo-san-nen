@@ -1,6 +1,8 @@
 import { clamp, lerp, printing, smooth } from './palette.js';
 import { drawScene, frameFor, rainAt, seasonOf } from './scene.js';
 import { Cast } from './cast.js';
+import { ACTS } from './acts.js';
+import { eased } from './figures.js';
 import { Sound } from './sound.js';
 import { Save } from './save.js';
 import {
@@ -47,7 +49,8 @@ const sitter = { present: false, x: 0, stepDown: 0, rise: 0, stride: 0, breath: 
 const hold = { active: false, progress: 0, peak: 0 };
 const breathing = { active: false, level: 0, pulse: 0 };
 const attention = { calm: 0.3, look: 0, x: null, y: null };
-const scenePhase = { name: 'still', seconds: 0, direction: 1, keepsWarm: false };
+const scenePhase = { name: 'still', seconds: 0, held: false };
+let act = null;
 const words = { base: '', passing: '', until: 0 };
 let current = null;
 
@@ -85,10 +88,10 @@ function show(next) {
   page.dataset.screen = next;
   const playing = next === 'sitting' || next === 'leaving';
   find('#side').inert = playing;
-  find('#margin').inert = next !== 'sitting';
+  find('#margin').inert = !playing;
   find('#title-panel').hidden = next === 'ending';
   find('#ending-panel').hidden = next !== 'ending';
-  picture.tabIndex = next === 'sitting' ? 0 : -1;
+  picture.tabIndex = playing ? 0 : -1;
   if (!playing) refreshPanels();
 }
 
@@ -123,6 +126,8 @@ function begin(name) {
   Object.assign(words, { base: '', passing: '', until: 0 });
   attention.calm = 0.3;
   current = null;
+  act = null;
+  scenePhase.held = false;
   finishedFor = 0;
   seatedFor = 0;
   jump = true;
@@ -172,7 +177,7 @@ function goToTitle() {
   current = null;
   sitter.present = false;
   scenePhase.name = 'still';
-  scenePhase.keepsWarm = false;
+  act = null;
   jump = true;
   show('title');
   find('#title').focus({ preventScroll: true });
@@ -184,20 +189,29 @@ function standUp() {
   if (finished) id = 'warm';
   else if (current) id = current.id;
   else if (seatedFor < 12 && years < 0.05) id = 'instant';
+  leaveFor(id);
+}
+
+/** Goes and does the thing. */
+function leaveFor(id) {
   const source = TEMPTATIONS.find((temptation) => temptation.id === id) ?? OTHER_ENDINGS[id];
   lastEnding = { id, years, reason: source.reason, title: source.title, ending: source.ending, fresh: save.find(id) };
 
   save.dropRun(modeName);
   run = null;
-  Object.assign(scenePhase, { name: 'leaving', seconds: 0, direction: source.walk ?? 1, keepsWarm: finished });
+  act = ACTS[id];
+  act.lines = act.say ?? source.ending.match(/[^.?!]+[.?!]+/g).map((line) => line.trim());
+  Object.assign(scenePhase, { name: 'leaving', seconds: 0, held: false });
   Object.assign(words, { base: '', until: 0 });
   hold.active = false;
   breathing.active = false;
+  if (document.activeElement === standButton) picture.focus({ preventScroll: true });
   show('leaving');
-  if (finished) sound.bell();
+  if (id === 'warm') sound.bell();
 }
 
 function showEnding() {
+  scenePhase.seconds = Math.max(scenePhase.seconds, act.seconds);
   const { years: sat, ending, title, fresh, id } = lastEnding;
   setText(find('#ending-title'), `You sat for ${spellDuration(sat)}.`);
   setText(find('#ending-text'), ending);
@@ -338,6 +352,10 @@ for (const button of soundButtons) {
 }
 for (const button of document.querySelectorAll('[data-ledger]')) button.addEventListener('click', openLedger);
 pauseButton.addEventListener('click', pause);
+find('#skip').addEventListener('click', showEnding);
+addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && screen === 'leaving') showEnding();
+});
 find('#again').addEventListener('click', () => begin(modeName));
 find('#lengths').addEventListener('click', goToTitle);
 find('#copy').addEventListener('click', copyResult);
@@ -373,8 +391,8 @@ addEventListener('pagehide', keep);
 // ------------------------------------------------------------------ one moment
 
 function moveSitter(delta, passed, spread) {
-  scenePhase.seconds += delta;
-  const { name, seconds, direction } = scenePhase;
+  if (!scenePhase.held) scenePhase.seconds += delta;
+  const { name, seconds } = scenePhase;
 
   if (name === 'arriving') {
     const walk = clamp((seconds - 0.7) / 3.1);
@@ -401,16 +419,10 @@ function moveSitter(delta, passed, spread) {
     hold.peak = Math.max(hold.peak, hold.progress);
     sitter.rise = smooth(0, 1, hold.progress) * 0.82;
     if (hold.progress >= 1) standUp();
-  } else if (name === 'leaving') {
-    const down = smooth(0.25, 1, seconds);
-    sitter.rise = lerp(sitter.rise, 1, clamp(delta * 8));
-    sitter.stepDown = down;
-    const walked = Math.max(0, seconds - 1) * 0.15;
-    sitter.x = direction * (0.28 * down + walked);
-    sitter.stride = seconds > 1 ? seconds * 7.5 : 0;
-    if (Math.abs(sitter.x) > spread + 0.15) sitter.present = false;
-    if (screen === 'leaving' && seconds > 4.4) showEnding();
-    if (!sitter.present && screen === 'ending') scenePhase.name = 'gone';
+  } else if (name === 'leaving' && screen === 'leaving') {
+    const said = act.beats.findLastIndex((beat) => seconds >= beat);
+    words.base = act.lines[said] ?? '';
+    if (seconds > act.seconds) showEnding();
   }
 }
 
@@ -451,6 +463,34 @@ function fitCanvas() {
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
+  }
+}
+
+const inside = printing(LENGTH, 0.5, 0);
+const night = printing(LENGTH, 0.95, 0);
+
+/** Lays somewhere else over the hill, like the next sheet in a set of prints. */
+function drawPlace(frame, outside, moment) {
+  const { context, spread, top, bottom } = frame;
+  const seconds = scenePhase.seconds - act.place.from;
+  // With reduced motion it is simply there.
+  const across = calmMotion.matches ? Number(seconds > 0.4) : smooth(0, 0.95, seconds);
+  if (across <= 0) return;
+  const edge = lerp(spread + 0.03, -spread, across);
+  context.save();
+  context.beginPath();
+  context.rect(edge, top, spread * 2, bottom - top);
+  context.clip();
+  context.translate(edge + spread, 0);
+  act.place.draw({ context, frame, spread, top, bottom, inside, outside, night, seconds, ...moment });
+  context.restore();
+  if (across < 1) {
+    context.save();
+    context.shadowColor = 'rgba(6,14,40,0.6)';
+    context.shadowBlur = 30;
+    context.fillStyle = '#eef1ec';
+    context.fillRect(edge - 0.018, top, 0.018, bottom - top);
+    context.restore();
   }
 }
 
@@ -495,7 +535,7 @@ function step(now) {
   moveSitter(delta, passed, frame.spread);
 
   // Warmth follows time, and leaves much faster than it came.
-  const target = screen === 'sitting' || scenePhase.keepsWarm ? years / LENGTH : 0;
+  const target = screen === 'sitting' ? years / LENGTH : (act?.warmth ?? 0) * (years / LENGTH);
   if (jump) warmth = target;
   else warmth = target < warmth ? Math.max(target, warmth - delta * Math.max(0.09, warmth * 0.42)) : Math.min(target, warmth + Math.max(delta * 0.2, 0));
 
@@ -506,20 +546,25 @@ function step(now) {
   sitter.look = lerp(sitter.look, attention.look, clamp(delta * 2.2));
   attention.calm = clamp(attention.calm + delta / 26);
 
+  const stageAt = (seconds) => act.stage(seconds, { spread: frame.spread, top: frame.top });
+  const staged = act ? { ...stageAt(scenePhase.seconds), you: eased((seconds) => stageAt(seconds).you, scenePhase.seconds) } : null;
+  const performer = staged ? { ...sitter, present: true, look: 0, stepDown: 1, ...staged.you } : sitter;
+
   const season = seasonOf(years);
-  const rain = rainAt(years);
+  const rain = staged?.rain === undefined ? rainAt(years) : Math.min(staged.rain, rainAt(years));
   const gloom = Math.max(rain, season.snowfall * 0.35);
   let hour = timeOfDay(years);
   if (screen === 'sitting' && MODES[modeName].realTime && !skipping) {
     const today = new Date();
     hour = (today.getHours() + today.getMinutes() / 60) / 24;
   }
+  if (staged?.hour) hour = lerp(hour, Math.max(hour, staged.hour[0]), staged.hour[1]);
   const colours = printing(warmth * LENGTH, hour, gloom);
   const finished = years >= LENGTH;
 
   const event = cast.update({
     years, spread: frame.spread, delta, jump, calm: attention.calm, rain,
-    sitterPresent: sitter.present && scenePhase.name === 'seated', sitterRise: sitter.rise, finished: finished && scenePhase.keepsWarm,
+    sitterPresent: sitter.present && scenePhase.name === 'seated', sitterRise: sitter.rise, finished: finished && scenePhase.seconds > (act?.catAfter ?? Infinity),
   });
   if (event.landed && !save.settings.sparrow) {
     save.set('sparrow', true);
@@ -532,7 +577,13 @@ function step(now) {
   drawScene(
     frame, colours,
     { years, warmth, pulse: breathing.pulse, time, timeOfDay: hour, gloom, season, rain, calmMotion: calmMotion.matches },
-    (layer, hooks) => cast.draw(layer, hooks, { context: frame.context, frame, colours, years, time, sitter, season, warmth }),
+    (layer, hooks) => {
+      if (layer !== 'over') cast.draw(layer, hooks, { context: frame.context, frame, colours, years, time, sitter: performer, season, warmth, staged });
+      if (!act) return;
+      const { context, spread } = frame;
+      act.draw?.(layer, scenePhase.seconds, { context, colours, staged, spread, time });
+      if (layer === 'over' && act.place) drawPlace(frame, colours, { warmth, snowing: season.snowfall, time });
+    },
   );
   // Slower machines get a slightly softer picture and keep the same pace.
   drawingCost = lerp(drawingCost, performance.now() - started, 0.04);
@@ -545,11 +596,11 @@ function step(now) {
   showWords();
   sound.update({
     delta, time: clock, snow: season.snow, rain, dark: colours.dark, summer: season.summer, warmth,
-    pulse: breathing.pulse + breathing.level * 0.5, purring: cast.onLap, fireworks: years > 1.645 && years < 1.73,
+    pulse: breathing.pulse + breathing.level * 0.5, purring: cast.onLap || Boolean(staged?.purring), fireworks: staged ? Boolean(staged.drums) : years > 1.645 && years < 1.73,
   });
 }
 
 setSound(sound.muted);
 show('title');
-if (skipping) window.sitting = { get state() { return { screen, years, warmth, caption: caption.textContent, button: standLabel.textContent, calm: attention.calm, cost: drawingCost, sparrow: cast.sparrow.state, phase: scenePhase.name }; }, sound };
+if (skipping) window.sitting = { get state() { return { screen, years, warmth, caption: caption.textContent, button: standLabel.textContent, calm: attention.calm, cost: drawingCost, sparrow: cast.sparrow.state, phase: scenePhase.name, seconds: scenePhase.seconds }; }, sound, acts: ACTS, leaveFor, at(seconds, held = true) { Object.assign(scenePhase, { seconds, held }); } };
 requestAnimationFrame(step);

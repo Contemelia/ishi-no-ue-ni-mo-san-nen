@@ -119,11 +119,19 @@ export class Cast {
     }
   }
 
-  draw(layer, hooks, { context, frame, colours, years, time, sitter, season, warmth }) {
+  /** `staged` is what an act wants done differently from an ordinary moment. */
+  draw(layer, hooks, { context, frame, colours, years, time, sitter, season, warmth, staged }) {
     const ground = (x) => hillAt(x) + 0.008;
+    const acted = staged ?? {};
+    const drawTheSitter = () => drawSitter(context, colours, {
+      ...sitter,
+      y: sitter.y ?? lerp(seatHeight + 0.004, ground(sitter.x), sitter.stepDown),
+      shawl: sitter.coat ? 0 : smooth(1.203, 1.215, years),
+      snow: season.snow * (1 - warmth * 0.75) * smooth(0.02, 0.1, years % 1 || 1),
+    });
 
     if (layer === 'behind') {
-      drawOtherStone(frame, colours, Math.min(0.44, frame.spread * 0.8), during(years, 1.525, 1.6, 0.012));
+      drawOtherStone(frame, colours, Math.min(0.44, frame.spread * 0.8), acted.sun === undefined ? during(years, 1.525, 1.6, 0.012) : 1, acted.sun);
 
       // The kite flies from the tree once it has been given to you.
       const tied = smooth(1.362, 1.375, years);
@@ -175,14 +183,8 @@ export class Cast {
         drawCat(context, colours, { x, y, pose: hop < 1 ? 'walk' : 'loaf', facing: -1, time });
       }
 
-      if (sitter.present) {
-        drawSitter(context, colours, {
-          ...sitter,
-          x: sitter.x,
-          y: sitter.onGround ? ground(sitter.x) : lerp(seat, ground(sitter.x), sitter.stepDown),
-          shawl: smooth(1.203, 1.215, years),
-          snow: season.snow * (1 - warmth * 0.75) * smooth(0.02, 0.1, years % 1 || 1),
-        });
+      if (sitter.present && !sitter.front) {
+        drawTheSitter();
         if (this.onLap) {
           drawCat(context, colours, { x: 0.006, y: seat - 0.03, pose: 'loaf', facing: 1, scale: 0.94, time });
         }
@@ -191,22 +193,36 @@ export class Cast {
     }
 
     // In front of the stone.
-    if (this.cat.present && !this.onLap && this.catOnStone === 0) {
+    if (acted.cat) {
+      if (sitter.present && sitter.front) drawTheSitter();
+      drawCat(context, colours, { facing: -1, ...acted.cat, y: ground(acted.cat.x) + 0.004, time });
+    } else if (this.cat.present && !this.onLap && this.catOnStone === 0) {
       const { x, moving, facing } = this.cat;
       drawCat(context, colours, { x, y: ground(x) + 0.004, facing: moving ? facing : -1, pose: moving ? 'walk' : this.catAsleep ? 'loaf' : 'sit', time });
     }
 
     if (this.child.present) {
-      const { x, moving, facing, stride } = this.child;
+      const { x, moving, facing, stride } = { ...this.child, ...acted.child };
       const older = years > 2 ? 1.22 : years > 1 ? 1.1 : 1;
-      const hopeful = within(years, 0.3, 0.375) && !moving ? 0.5 + 0.5 * Math.sin(time * 0.8) : 0;
+      const hopeful = acted.child?.wave ?? (within(years, 0.3, 0.375) && !moving ? 0.5 + 0.5 * Math.sin(time * 0.8) : 0);
       drawPerson(context, colours, {
-        x, y: ground(x) + 0.004, height: 0.185 * older, robe: hex('#c96f4a'), sash: hex('#33516f'), hair: 'bob', young: true,
+        x, y: ground(x) + 0.004 - (acted.child?.hop ?? 0), height: 0.185 * older, robe: hex('#c96f4a'), sash: hex('#33516f'), hair: 'bob', young: true,
         facing: moving ? facing : x < 0 ? 1 : -1, stride: moving ? stride : 0, wave: hopeful, time,
       });
     }
     // The kite comes down, and is collected.
-    if (within(years, 0.274, 0.392)) {
+    if (acted.kite) {
+      const { x, y, string } = acted.kite;
+      if (string) {
+        context.strokeStyle = colours.ink(hex('#16203c'), 'figure', 0.7);
+        context.lineWidth = 0.0014;
+        context.beginPath();
+        context.moveTo(...string);
+        context.quadraticCurveTo((string[0] + x) / 2 + 0.02, (string[1] + y) / 2 + 0.05, x, y);
+        context.stroke();
+      }
+      drawKite(context, colours, { ...acted.kite, time: time * 1.6 });
+    } else if (within(years, 0.274, 0.392)) {
       const landed = smooth(0.274, 0.29, years);
       const x = lerp(0.12, Math.min(0.31, frame.spread * 0.72), landed);
       const fetched = smooth(0.375, 0.39, years);
@@ -235,7 +251,7 @@ export class Cast {
     }
 
     if (this.clerk.present) {
-      const { x, moving, facing, stride } = this.clerk;
+      const { x, moving, facing, stride } = { ...this.clerk, ...acted.clerk };
       drawPerson(context, colours, {
         x, y: ground(x) + 0.006, height: 0.31, robe: hex('#3c4152'), sash: hex('#c8963e'), hair: 'short', suit: true,
         facing: moving ? facing : -1, stride: moving ? stride : 0, time, holds: drawClipboard(context, colours),
@@ -260,7 +276,9 @@ export class Cast {
     }
 
     // The letter blowing past, and later coming loose.
-    if (within(years, 1.79, 1.872)) {
+    if (acted.letter) {
+      drawLetter(context, colours, acted.letter);
+    } else if (within(years, 1.79, 1.872)) {
       const progress = (years - 1.79) / 0.082;
       const loop = Math.sin(time * 0.6);
       const x = lerp(frame.spread + 0.05, 0.2, smooth(0, 0.2, progress)) + loop * 0.075 - smooth(0.82, 1, progress) * 0.5;
@@ -275,6 +293,8 @@ export class Cast {
         turn: Math.sin(fall * 7) * 0.6 * (1 - fall) + 0.08,
       });
     }
+
+    if (sitter.present && sitter.front && !acted.cat) drawTheSitter();
 
     // The sparrow.
     if (this.sparrow.state !== 'away' && sitter.present) {

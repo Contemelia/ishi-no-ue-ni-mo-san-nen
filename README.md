@@ -12,7 +12,7 @@ Play it at https://contemelia.github.io/ishi-no-ue-ni-mo-san-nen/
 - The red button stands you up. Hold it down if you mean it.
 - Hold down on the picture, or hold the space bar, to take a breath and feel how warm the stone is.
 - The world starts out printed in blue. Colour spreads from the stone as it warms.
-- Whatever you stand up for, you get. The stone goes cold, and the reason is kept in a list. There are 17 to find.
+- Whatever you stand up for, you get, and you can watch yourself go and get it. Meanwhile the stone goes cold. The reason is kept in a list, and there are 17 to find.
 
 You can sit for nine minutes, three hours or three years. The last one really does take three years, and carries on while the page is closed.
 
@@ -36,6 +36,8 @@ To look at one moment without sitting through the rest, add `?year=2.7` to the a
 | `scripts/scene.js` | The landscape, the seasons and the stone |
 | `scripts/figures.js` | The people, the cat and the props |
 | `scripts/cast.js` | Who is on the hill, and when |
+| `scripts/acts.js` | What you do after standing up, second by second |
+| `scripts/rooms.js` | The places you go: home, a cupboard, soup, a meeting, the festival |
 | `scripts/palette.js` | How blue turns into colour |
 | `scripts/sound.js` | All of the sound, made in the browser |
 | `scripts/save.js` | What is remembered between visits |

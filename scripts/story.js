@@ -36,7 +36,7 @@ export const timeOfDay = (years) => (0.28 + Math.min(years, LENGTH) * 4) % 1;
 /** Things worth standing up for. */
 export const TEMPTATIONS = [
   {
-    id: 'cat', from: 0.05, to: 0.14, walk: 1,
+    id: 'cat', from: 0.05, to: 0.14,
     say: 'A cat. Just out of reach.',
     button: 'Stroke the cat',
     stayed: 'The cat notes that you did not chase it.',
@@ -45,7 +45,7 @@ export const TEMPTATIONS = [
     ending: 'You got up to stroke the cat. It allowed this for four seconds, then remembered an appointment.',
   },
   {
-    id: 'coat', from: 0.17, to: 0.24, walk: 1,
+    id: 'coat', from: 0.17, to: 0.24,
     say: 'It is very cold. You own a coat. It is at home.',
     button: 'Go home for the coat',
     stayed: 'You decide that cold is mostly an opinion.',
@@ -54,7 +54,7 @@ export const TEMPTATIONS = [
     ending: 'You went home for your coat. It is a good coat. By the time you had found the other glove, the stone was cold again.',
   },
   {
-    id: 'kite', from: 0.28, to: 0.37, walk: 1,
+    id: 'kite', from: 0.28, to: 0.37,
     say: 'A kite comes down beside you. Its owner looks at you hopefully.',
     button: 'Throw the kite back',
     stayed: 'The child fetches it, and looks at you with new respect.',
@@ -63,7 +63,7 @@ export const TEMPTATIONS = [
     ending: 'You threw the kite back, and then you had one turn with it, and then it was dark.',
   },
   {
-    id: 'name', from: 0.54, to: 0.62, walk: 1,
+    id: 'name', from: 0.54, to: 0.62,
     say: 'Somebody in the village is calling your name.',
     button: 'See who it is',
     stayed: 'They were calling a different you.',
@@ -72,7 +72,7 @@ export const TEMPTATIONS = [
     ending: 'They wanted somebody else with your name. You helped them move a cupboard anyway.',
   },
   {
-    id: 'rain', from: 0.79, to: 0.89, walk: -1,
+    id: 'rain', from: 0.79, to: 0.89,
     say: 'It begins to rain.',
     button: 'Get out of the rain',
     stayed: 'You are now as wet as it is possible to be. It gets easier from here.',
@@ -81,7 +81,7 @@ export const TEMPTATIONS = [
     ending: 'You ran for shelter. The rain stopped as you arrived, as it does.',
   },
   {
-    id: 'soup', from: 1.07, to: 1.16, walk: 1,
+    id: 'soup', from: 1.07, to: 1.16,
     say: 'Somebody down there has made soup. You can smell the spring onions.',
     button: 'Go and have soup',
     stayed: 'You stay. Lights move about in the village.',
@@ -90,7 +90,7 @@ export const TEMPTATIONS = [
     ending: 'It was extremely good soup. You had two bowls. During the second one you thought about the stone.',
   },
   {
-    id: 'foot', from: 1.27, to: 1.335, walk: 1,
+    id: 'foot', from: 1.27, to: 1.335,
     say: 'Your left foot has fallen asleep.',
     button: 'Walk it off',
     stayed: 'The foot wakes up. It remembers nothing.',
@@ -99,7 +99,7 @@ export const TEMPTATIONS = [
     ending: 'You walked it off. The foot was grateful. The stone was not consulted.',
   },
   {
-    id: 'better', from: 1.52, to: 1.605, walk: 1,
+    id: 'better', from: 1.52, to: 1.605,
     say: 'There is another stone over there. It is in the sun.',
     button: 'Try the other stone',
     stayed: 'The sun moves. The other stone is in the shade now.',
@@ -108,7 +108,7 @@ export const TEMPTATIONS = [
     ending: 'The other stone was warmer, for an afternoon. Then the sun went round, and you had two cold stones.',
   },
   {
-    id: 'festival', from: 1.64, to: 1.73, walk: 1,
+    id: 'festival', from: 1.64, to: 1.73,
     say: 'The summer festival. Drums, lanterns, something fried on a stick.',
     button: 'Go to the festival',
     stayed: 'From up here you saw every firework at once.',
@@ -117,7 +117,7 @@ export const TEMPTATIONS = [
     ending: 'You danced badly and ate the thing on the stick. It was a wonderful night. You would do it again.',
   },
   {
-    id: 'letter', from: 1.79, to: 1.87, walk: -1,
+    id: 'letter', from: 1.79, to: 1.87,
     say: 'A letter blows past. It might be for you.',
     button: 'Catch the letter',
     stayed: 'The tree has caught it. It is in no hurry to tell you what it says.',
@@ -126,7 +126,7 @@ export const TEMPTATIONS = [
     ending: 'You caught the letter. It was for you. It said: stay where you are, I am on my way.',
   },
   {
-    id: 'promotion', from: 2.04, to: 2.13, walk: 1,
+    id: 'promotion', from: 2.04, to: 2.13,
     say: 'A man has come about your work. They would like to make you Head of Sitting. There is a meeting.',
     button: 'Attend the meeting',
     stayed: 'He writes something down, and leaves you to get on with it.',
@@ -135,13 +135,13 @@ export const TEMPTATIONS = [
     ending: 'You are now Head of Sitting. It is all standing meetings.',
   },
   {
-    id: 'lap', from: 2.27, to: 2.42, walk: 1, blocked: true,
+    id: 'lap', from: 2.27, to: 2.42, blocked: true,
     say: 'The cat is asleep on your lap.',
     button: 'You can’t. The cat’s asleep.',
     stayed: 'The cat gets down, and behaves as if none of that happened.',
   },
   {
-    id: 'photograph', from: 2.56, to: 2.635, walk: -1,
+    id: 'photograph', from: 2.56, to: 2.635,
     say: 'A photographer asks if you could step out of the picture.',
     button: 'Step out of the picture',
     stayed: 'She takes it with you in it. It wins a small prize.',
@@ -150,7 +150,7 @@ export const TEMPTATIONS = [
     ending: 'You stepped out of the picture. It is a nice picture of a stone.',
   },
   {
-    id: 'close', from: 2.87, to: 2.975, walk: 1,
+    id: 'close', from: 2.87, to: 2.975,
     say: 'Two years and eleven months. That is basically three years.',
     button: 'Call it three years',
     stayed: 'It was not basically three years.',
